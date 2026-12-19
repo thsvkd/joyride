@@ -71,6 +71,8 @@ internal class SkydiveVideo(context: EglBase.Context,
             // Never block the codec if the previous frame is still in flight.
             private val spare = AtomicReference<ByteBuffer>()
             private val inputs = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+            // The stamp is the frame ID. Two frames encoded within one millisecond must not share it.
+            private var lastStamp = 0L
             override fun encode(frame: VideoFrame, info: VideoEncoder.EncodeInfo): VideoCodecStatus {
                 if (inputs.size > 64) inputs.clear()
                 inputs[frame.timestampNs / 1_000_000] = generation()
@@ -80,7 +82,7 @@ internal class SkydiveVideo(context: EglBase.Context,
                 encoder.initEncode(settings) { image, info ->
                     try {
                         val elapsed = (System.nanoTime() - start) / 1000
-                        val stamp = ntp + elapsed / 1000
+                        val stamp = maxOf(ntp + elapsed / 1000, lastStamp + 1).also { lastStamp = it }
                         val needed = image.buffer.remaining() + SkydiveFrames.HEADROOM
                         val storage = spare.getAndSet(null)?.takeIf { it.capacity() >= needed }
                             ?: ByteBuffer.allocateDirect(needed)
