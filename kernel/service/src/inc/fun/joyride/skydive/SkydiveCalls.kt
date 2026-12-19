@@ -41,6 +41,7 @@ internal class SkydiveCalls(
                         args[0] == true -> Outcome.FAILED
                         else -> Outcome.FINISHED
                     }
+                    if (outcome == Outcome.FAILED) android.util.Log.w("Joyride", "Session failed: ${args.getOrNull(2)}")
                     if (!closed) main.post { end(outcome) }
                     Unit
                 }
